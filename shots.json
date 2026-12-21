@@ -1,6 +1,1 @@
-[
-  { "name": "1-cover.jpg", "query": "?shot=cover" },
-  { "name": "2-cockpit.jpg", "query": "?shot=cockpit" },
-  { "name": "3-night.jpg", "query": "?shot=night" },
-  { "name": "4-board.jpg", "query": "?shot=board" }
-]
+[{"name":"1-cover.jpg","query":"?shot=cover"},{"name":"2-cockpit.jpg","query":"?shot=cockpit"},{"name":"3-canyon.jpg","query":"?shot=canyon"},{"name":"4-board.jpg","query":"?shot=board"}]
