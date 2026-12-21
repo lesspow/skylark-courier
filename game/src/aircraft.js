@@ -63,25 +63,26 @@ export function buildAircraftMeshes(renderer) {
   fuselageSegment(body, 0.6, 2.6, 0.52, 0.30, 0.95, 0.62, 0.10, 0.16, CREAM);
   fuselageSegment(body, 2.6, 4.2, 0.30, 0.10, 0.62, 0.34, 0.16, 0.24, CRIMSON);
   // Crimson cheatline along the cabin.
-  body.box(0.585, 0.02, -0.5, 0.03, 0.30, 3.4, CRIMSON);
-  body.box(-0.585, 0.02, -0.5, 0.03, 0.30, 3.4, CRIMSON);
+  body.box(0.585, 0.02, -0.5, 0.04, 0.42, 3.4, CRIMSON);
+  body.box(-0.585, 0.02, -0.5, 0.04, 0.42, 3.4, CRIMSON);
   // Canopy glasshouse.
   fuselageSegment(body, -1.55, -0.2, 0.44, 0.46, 0.55, 0.62, 0.62, 0.66, GLASS);
   fuselageSegment(body, -0.2, 0.75, 0.46, 0.30, 0.62, 0.40, 0.66, 0.58, GLASS);
   body.box(0, 0.98, -0.55, 0.10, 0.10, 1.9, CRIMSON);                              // canopy spine
   // Parasol wing + cabane and lift struts.
-  wingPanel(body, 1, 5.6, 1.85, 1.25, 1.18, -0.55, 0.13);
-  wingPanel(body, -1, 5.6, 1.85, 1.25, 1.18, -0.55, 0.13);
+  wingPanel(body, 1, 5.6, 1.85, 1.25, 1.18, -0.55, 0.21);
+  wingPanel(body, -1, 5.6, 1.85, 1.25, 1.18, -0.55, 0.21);
+  for (const side of [1, -1]) body.box(side * 2.95, 1.37, -0.55, 5.1, 0.035, 0.30, CRIMSON); // wing stripe
   body.box(0, 1.16, -0.55, 0.9, 0.14, 1.8, CREAM);
   for (const side of [1, -1]) {
-    body.box(side * 0.42, 0.82, -1.05, 0.09, 0.85, 0.09, NAVY);
-    body.box(side * 0.42, 0.82, -0.05, 0.09, 0.85, 0.09, NAVY);
+    body.box(side * 0.42, 0.82, -1.05, 0.15, 0.85, 0.15, NAVY);
+    body.box(side * 0.42, 0.82, -0.05, 0.15, 0.85, 0.15, NAVY);
     const strut = new MeshBuilder();
-    strut.box(0, 0, 0, 0.07, 2.6, 0.07, NAVY);
+    strut.box(0, 0, 0, 0.14, 2.6, 0.14, NAVY);
     body.data.push(...transformBuilder(strut,
       mat4Multiply(mat4Translate(side * 1.55, 0.45, -0.85), mat4RotateZ(side * 0.98))));
     const strut2 = new MeshBuilder();
-    strut2.box(0, 0, 0, 0.07, 2.6, 0.07, NAVY);
+    strut2.box(0, 0, 0, 0.14, 2.6, 0.14, NAVY);
     body.data.push(...transformBuilder(strut2,
       mat4Multiply(mat4Translate(side * 1.55, 0.45, -0.25), mat4RotateZ(side * 0.98))));
   }

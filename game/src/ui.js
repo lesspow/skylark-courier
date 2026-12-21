@@ -46,7 +46,7 @@ export function drawTitleBoard(g, w, h, selected, bests, time) {
   // Postal masthead.
   text(g, '✈  SHATTERED COAST AIR MAIL  ✈', w / 2, by + 40, 13, AMBER, 'center', 700, 4);
   text(g, 'SKYLARK COURIER', w / 2, by + 84, Math.min(58, bw * 0.062), CREAM, 'center', 900, 6);
-  text(g, 'Wings over the Shattered Coast — thread the golden rings, mind the fuel, grease the landing',
+  text(g, 'The Golden Route — three sorties, one island, a rival on your wing. Deliver before the light goes',
     w / 2, by + 122, 14.5, INK);
   g.strokeStyle = 'rgba(255,184,77,0.5)';
   g.lineWidth = 1;

@@ -9,9 +9,9 @@ import { drawAircraft, navLightPositions } from './aircraft.js';
 // as if hunting the same gate. Pure function of player state + time, so
 // screenshots and replays see her in the same place.
 export function rivalState(player, time, missionPhase) {
-  const ahead = 118 + Math.sin(time * 0.23) * 26;      // surges and falls back
-  const right = 64 + Math.sin(time * 0.31 + 1.7) * 17;
-  const above = 16 + Math.sin(time * 0.47) * 6;
+  const ahead = 94 + Math.sin(time * 0.23) * 22;      // surges and falls back
+  const right = 50 + Math.sin(time * 0.31 + 1.7) * 14;
+  const above = 11 + Math.sin(time * 0.47) * 5;
   const fx = Math.sin(player.heading), fz = -Math.cos(player.heading);
   const rx = Math.cos(player.heading), rz = Math.sin(player.heading);
   return {

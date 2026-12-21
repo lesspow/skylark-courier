@@ -62,9 +62,9 @@ export function projectPoint(mvp, p, w, h) {
 // ---------- time of day ----------
 export const DAY_PHASES = {
   dawn: {
-    sunDir: [0.86, 0.20, -0.30], sunColor: [1.0, 0.62, 0.38], ambient: [0.34, 0.38, 0.50],
-    skyTop: [0.16, 0.30, 0.55], skyHorizon: [0.98, 0.62, 0.40], fog: [0.83, 0.62, 0.50],
-    fogDensity: 0.00016, stars: 0.12, lamps: 0.55, cloudTint: [1.0, 0.78, 0.66],
+    sunDir: [0.86, 0.20, -0.30], sunColor: [1.08, 0.64, 0.38], ambient: [0.36, 0.40, 0.52],
+    skyTop: [0.10, 0.26, 0.58], skyHorizon: [1.02, 0.60, 0.36], fog: [0.86, 0.63, 0.50],
+    fogDensity: 0.00013, stars: 0.12, lamps: 0.55, cloudTint: [1.05, 0.80, 0.66],
   },
   midday: {
     sunDir: [0.35, 0.85, 0.25], sunColor: [1.05, 1.0, 0.92], ambient: [0.42, 0.48, 0.56],
@@ -174,7 +174,8 @@ void main(){
   float t = clamp(dir.y * 1.6 + 0.12, 0.0, 1.0);
   vec3 col = mix(uHorizon, uTop, pow(t, 0.72));
   float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-  col += uSunColor * (pow(sunAmt, 1400.0) * 1.5 + pow(sunAmt, 90.0) * 0.42 + pow(sunAmt, 6.0) * 0.13);
+  col += uSunColor * (pow(sunAmt, 1400.0) * 1.6 + pow(sunAmt, 90.0) * 0.50 + pow(sunAmt, 6.0) * 0.18);
+  col += uHorizon * pow(1.0 - abs(dir.y), 9.0) * 0.22;
   if (uStars > 0.01 && dir.y > 0.02) {
     vec3 cell = floor(dir * 220.0);
     float s = hash(cell);
@@ -220,11 +221,11 @@ void main(){
 }`;
 const SPRITE_VS = `
 attribute vec3 aPos; attribute vec2 aCorner; attribute vec4 aTint; attribute float aSize;
-uniform mat4 uViewProj; uniform vec3 uRight; uniform vec3 uUp;
+uniform mat4 uViewProj; uniform vec3 uRight; uniform vec3 uUp; uniform float uSquash;
 varying vec2 vUv; varying vec4 vTint;
 void main(){
   vUv = aCorner * 0.5 + 0.5; vTint = aTint;
-  vec3 w = aPos + (uRight * aCorner.x + uUp * aCorner.y) * aSize;
+  vec3 w = aPos + (uRight * aCorner.x + uUp * aCorner.y * uSquash) * aSize;
   gl_Position = uViewProj * vec4(w, 1.0);
 }`;
 const SPRITE_FS = `
@@ -339,10 +340,10 @@ function makeCloudTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const g = c.getContext('2d');
   const rng = makeRng(7);
-  for (let i = 0; i < 46; i++) {
-    const x = 34 + rng() * 188, y = 44 + rng() * 44, r = 16 + rng() * 34;
+  for (let i = 0; i < 90; i++) {
+    const x = 26 + rng() * 204, y = 38 + Math.pow(rng(), 1.6) * 52, r = 14 + rng() * 36;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, 'rgba(255,255,255,0.20)');
+    grad.addColorStop(0, 'rgba(255,255,255,0.30)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
@@ -380,7 +381,8 @@ function makeHeightTexture(gl) {
 
 // ---------- terrain colouring ----------
 function terrainColor(x, z, h, slope) {
-  const n = Math.sin(x * 0.021 + z * 0.017) * 0.5 + Math.sin(x * 0.004 - z * 0.006) * 0.5;
+  const n = Math.sin(x * 0.021 + z * 0.017) * 0.5 + Math.sin(x * 0.004 - z * 0.006) * 0.5
+    + Math.sin(x * 0.11 + z * 0.073) * 0.22 + Math.sin(x * 0.013 - z * 0.019) * 0.3;
   let r, g, b;
   if (h < 2.2) { r = 0.82; g = 0.72; b = 0.50; }                                  // sand
   else if (h < 46) {
@@ -401,6 +403,8 @@ function terrainColor(x, z, h, slope) {
     r = 0.40 + strata * 0.14; g = 0.36 + strata * 0.10; b = 0.32 + strata * 0.06;
   }
   else { r = 0.90; g = 0.92; b = 0.96; }                                         // snowcap
+  const lift = 0.90 + Math.min(0.22, Math.max(0, h) * 0.00045) + n * 0.035;
+  r *= lift; g *= lift; b *= lift;
   if (slope > 0.7 && h > 8) { const t = Math.min(1, (slope - 0.7) * 1.7);        // cliffs
     r = r * (1 - t) + 0.48 * t; g = g * (1 - t) + 0.40 * t; b = b * (1 - t) + 0.32 * t; }
   return [r, g, b];
@@ -470,11 +474,11 @@ export class Renderer {
       const cx = x0 + step / 2, cz = z0 + step / 2;
       const hc = (h00 + h10 + h01 + h11) / 4;
       const slope = terrainSlope(cx, cz);
-      const col = terrainColor(cx, cz, hc, slope);
+      
       const nx = (h00 + h01 - h10 - h11) / (2 * step);
       const nz = (h00 + h10 - h01 - h11) / (2 * step);
       const inv = 1 / Math.hypot(nx, 1, nz);
-      const V = (x, h, z) => [x, h, z, -nx * inv, inv, -nz * inv, ...col, 0, 0];
+      const V = (x, h, z) => [x, h, z, -nx * inv, inv, -nz * inv, ...terrainColor(x, z, h, slope), 0, 0];
       mb.quad(V(x0, h00, z0), V(x0, h01, z1), V(x1, h11, z1), V(x1, h10, z0));
     }
     this.terrain = this.upload(new Float32Array(mb.data), 11);
@@ -514,7 +518,7 @@ export class Renderer {
       const cos = Math.cos(hse.rot), sin = Math.sin(hse.rot);
       const P = (x, y, z, n, u, v) => [hse.x + x * cos + z * sin, hse.h + y, hse.z - x * sin + z * cos,
         n[0] * cos + n[2] * sin, n[1], -n[0] * sin + n[2] * cos, ...tone, u, v];
-      const w = hse.w / 2, d = hse.d / 2, t = hse.tall;
+      const w = hse.w / 2, d = hse.d / 2, t = hse.tall * 1.4;
       tb.quad(P(-w,0,d,[0,0,1],0,0), P(w,0,d,[0,0,1],1,0), P(w,t,d,[0,0,1],1,t/22), P(-w,t,d,[0,0,1],0,t/22));
       tb.quad(P(w,0,-d,[0,0,-1],0,0), P(-w,0,-d,[0,0,-1],1,0), P(-w,t,-d,[0,0,-1],1,t/22), P(w,t,-d,[0,0,-1],0,t/22));
       tb.quad(P(w,0,d,[1,0,0],0,0), P(w,0,-d,[1,0,0],1,0), P(w,t,-d,[1,0,0],1,t/22), P(w,t,d,[1,0,0],0,t/22));
@@ -543,7 +547,7 @@ export class Renderer {
 
     // Pine forest.
     const fb = new MeshBuilder();
-    for (const t of scatterTrees(900, 555)) {
+    for (const t of scatterTrees(1600, 555)) {
       const green = [0.10 + t.tone * 0.08, 0.30 + t.tone * 0.13, 0.14 + t.tone * 0.05];
       fb.cylinder(t.x, t.h, t.z, 0.9 * t.s, 5 * t.s, [0.32, 0.22, 0.14], 5);
       fb.cone(t.x, t.h + 3.4 * t.s, t.z, 5.2 * t.s, 13 * t.s, green, 7);
@@ -628,10 +632,14 @@ export class Renderer {
   buildClouds() {
     const rng = makeRng(2024);
     this.clouds = [];
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 150; i++) {
+      const low = i < 55;   // dawn bank layer the courier threads under
       this.clouds.push({
-        x: (rng() - 0.5) * 9800, y: 780 + rng() * 560, z: (rng() - 0.5) * 9800,
-        size: 200 + rng() * 380, alpha: 0.22 + rng() * 0.34, drift: 2 + rng() * 3,
+        x: (rng() - 0.5) * 9800,
+        y: low ? 430 + rng() * 330 : 820 + rng() * 520,
+        z: (rng() - 0.5) * 9800,
+        size: (low ? 260 : 220) + rng() * 420,
+        alpha: (low ? 0.34 : 0.26) + rng() * 0.34, drift: 2 + rng() * 3,
       });
     }
   }
@@ -872,6 +880,7 @@ export class Renderer {
       }
       const mesh = this.uploadDynamic(data, 10);
       this.bindAttribs(this.sprite, mesh, [['aPos', 3, 0], ['aCorner', 2, 3], ['aTint', 4, 5], ['aSize', 1, 9]]);
+      gl.uniform1f(this.sprite.uniforms.uSquash, texId === 0 ? 0.42 : 1.0);
       gl.bindTexture(gl.TEXTURE_2D, texId === 0 ? this.cloudTex : this.dotTex);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       gl.deleteBuffer(mesh.buf);
