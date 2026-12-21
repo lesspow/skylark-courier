@@ -12,6 +12,7 @@ import { SoundBoard } from './audio.js';
 import { drawHud } from './hud.js';
 import { drawTitleBoard, drawBriefing, drawPause, drawDebrief, drawCountdownHint, missionCardAt } from './ui.js';
 import { stageShot } from './shots.js';
+import { drawRival, rivalState, rivalGap } from './traffic.js';
 import { WORLD, terrainHeight } from './world.js';
 
 const glCanvas = document.getElementById('gl');
@@ -261,15 +262,15 @@ function drawRings(scene, viewProj) {
   sortie.rings.forEach((ring, i) => {
     const isNext = i === sortie.nextRing;
     const color = ring.passed ? [0.3, 1, 0.45] : ring.missed ? [0.55, 0.2, 0.18]
-      : isNext ? [1, 0.82, 0.25] : [0.35, 0.8, 0.95];
+        : isNext ? [0.98, 0.60, 0.07] : [0.35, 0.8, 0.95];
     const key = ring.passed ? 'done' : ring.missed ? 'miss' : isNext ? 'next' : 'wait';
     const model = mat4Multiply(mat4Translate(ring.x, ring.y, ring.z), mat4RotateY(-ring.heading));
-    const pulse = isNext ? 1.25 + Math.sin(game.time * 5) * 0.35 : ring.passed ? 0.55 : 0.8;
+    const pulse = isNext ? 1.08 + Math.sin(game.time * 5) * 0.22 : ring.passed ? 0.55 : 0.95;
     renderer.drawGlowMesh(ringMesh(ring.r, key, color), scene, viewProj, model,
-      pulse, ring.passed || ring.missed ? 0.55 : 0.96);
+      pulse, ring.passed || ring.missed ? 0.55 : 1.0);
     if (isNext) {
       renderer.drawGlowMesh(pillarMesh, scene, viewProj,
-        mat4Translate(ring.x, ring.y, ring.z), 0.5 + Math.sin(game.time * 5) * 0.14, 0.16);
+        mat4Translate(ring.x, ring.y, ring.z), 0.5 + Math.sin(game.time * 5) * 0.14, 0.10);
     }
   });
 }
@@ -305,14 +306,15 @@ function updateCamera(dt) {
   game.camHeading = easeAngle(game.camHeading, s.heading, 3.2);
   game.camPitch += ((s.pitch * 0.72) - game.camPitch) * Math.min(1, 3.6 * dt);
   game.camRoll += ((s.roll * 0.55) - game.camRoll) * Math.min(1, 3.2 * dt);
-  const dist = 21 + s.speed * 0.055;
+  const dist = 15.5 + s.speed * 0.038;
   const back = {
     x: Math.sin(game.camHeading), z: -Math.cos(game.camHeading),
   };
+  const side = { x: Math.cos(game.camHeading), z: Math.sin(game.camHeading) };
   const cam = {
-    x: s.x - back.x * dist * Math.cos(game.camPitch),
-    y: s.y + 5.2 - Math.sin(game.camPitch) * dist * 0.55,
-    z: s.z - back.z * dist * Math.cos(game.camPitch),
+    x: s.x - back.x * dist * Math.cos(game.camPitch) + side.x * 2.4,
+    y: s.y + 4.4 - Math.sin(game.camPitch) * dist * 0.55,
+    z: s.z - back.z * dist * Math.cos(game.camPitch) + side.z * 2.4,
   };
   const floor = Math.max(terrainHeight(cam.x, cam.z), 0) + 2.2;
   if (cam.y < floor) cam.y = floor;
@@ -360,8 +362,18 @@ function frame(now) {
 
   const stick = input.stick;
   const scene = updateCamera(dt || 0.016);
+  // The rival courier races every airborne sortie (never on the board).
+  const racing = game.screen !== 'board' && !s().onGround;
+  if (game.sortie) {
+    game.sortie.rivalGap = racing
+      ? rivalGap(s(), rivalState(s(), game.time)) : 0;
+  }
   scene.lights = navLightPositions(s(), game.time);
   scene.drawLit = (r, viewProj) => {
+    if (racing) {
+      const rivalLights = drawRival(r, scene, viewProj, s(), game.time, game.propAngle);
+      scene.lights.push(...rivalLights);
+    }
     drawAircraft(r, scene, viewProj, s(), stick, game.propAngle, game.view);
   };
   scene.drawGlow = (r, viewProj) => drawRings(scene, viewProj);

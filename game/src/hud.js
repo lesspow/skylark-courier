@@ -109,9 +109,10 @@ function drawObjectiveBanner(g, w, s, sortie) {
   else text = m.name.toUpperCase();
   panel(g, w / 2 - 190, 78, 380, 34, 8);
   label(g, text, w / 2, 91, 15, '#ffe9b0', 'center', 700);
-  const clock = m.parTime
+  const rival = sortie.rivalGap ? `   ·   RIVAL ${Math.round(sortie.rivalGap)} m` : '';
+  const clock = (m.parTime
     ? `${formatTime(sortie.time)}  /  par ${formatTime(m.parTime)}`
-    : formatTime(sortie.time);
+    : formatTime(sortie.time)) + rival;
   label(g, clock, w / 2, 106, 11, '#b9d6e8');
   // Ring pips.
   if (sortie.rings.length) {

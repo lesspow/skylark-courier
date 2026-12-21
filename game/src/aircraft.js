@@ -241,19 +241,23 @@ export function drawAircraft(renderer, scene, viewProj, s, stick, propAngle, vie
   drawPart(renderer.aircraft.aileronL, [-3.9, 1.44, 0.18], mat4RotateX(-ail));
   drawPart(renderer.aircraft.elevator, [0, 0.36, 4.28], mat4RotateX(-stick.pitch * 0.45));
   drawPart(renderer.aircraft.rudder, [0, 0.38, 4.28], mat4RotateY(stick.rudder * 0.5));
-  // Propeller, blurred disc fading in with rpm.
-  const propM = mat4Multiply(base,
-    mat4Multiply(mat4Translate(0, 0.10, -4.42), mat4RotateZ(propAngle)));
-  renderer.setLitUniforms(scene, viewProj, propM, null, 0);
-  renderer.drawLitMesh(renderer.aircraft.prop);
-  if (s.rpm > 0.35) {
+  // Propeller: solid blades only from outside. From the pilot's seat a
+  // frozen blade is a pillar across the windscreen, so the cockpit sees
+  // the translucent blur disc and spinner alone, as a real prop reads.
+  if (view !== 'cockpit') {
+    const propM = mat4Multiply(base,
+      mat4Multiply(mat4Translate(0, 0.10, -4.42), mat4RotateZ(propAngle)));
+    renderer.setLitUniforms(scene, viewProj, propM, null, 0);
+    renderer.drawLitMesh(renderer.aircraft.prop);
+  }
+  if (s.rpm > 0.2) {
     const discM = mat4Multiply(base, mat4Translate(0, 0.10, -4.40));
     const gl = renderer.gl;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     renderer.drawGlowMesh(renderer.aircraft.disc, scene, viewProj, discM,
-      0.42, (view === 'cockpit' ? 0.35 : 1) * (0.05 + s.rpm * 0.08));
+      0.42, (view === 'cockpit' ? 0.5 : 1) * (0.06 + s.rpm * 0.10));
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

@@ -3,7 +3,7 @@
 // and stars, billboard clouds, and one lambert+fog shader for everything
 // solid. No library: every vertex is built by the mesh helpers below.
 
-import { WORLD, terrainHeight, terrainSlope, scatterTrees, scatterTown, makeRng } from './world.js';
+import { WORLD, terrainHeight, terrainSlope, scatterTrees, scatterTown, makeRng, canyonCentreX } from './world.js';
 
 // ---------- small matrix kit (column-major, like WebGL wants) ----------
 export function mat4Identity() { return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
@@ -382,16 +382,27 @@ function makeHeightTexture(gl) {
 function terrainColor(x, z, h, slope) {
   const n = Math.sin(x * 0.021 + z * 0.017) * 0.5 + Math.sin(x * 0.004 - z * 0.006) * 0.5;
   let r, g, b;
-  if (h < 2.2) { r = 0.76; g = 0.68; b = 0.47; }                                  // sand
-  else if (h < 46) { r = 0.30 + n * 0.05; g = 0.50 + n * 0.06; b = 0.24; }       // meadow
-  else if (h < 170) { r = 0.24; g = 0.42 + n * 0.05; b = 0.22; }                 // pine hills
-  else if (h < 360) { r = 0.36; g = 0.40; b = 0.30; }                            // moor
-  else if (h < 560) { r = 0.44; g = 0.42; b = 0.40; }                            // rock
-  else { r = 0.88; g = 0.90; b = 0.94; }                                         // snowcap
-  if (slope > 0.75 && h > 8) { const t = Math.min(1, (slope - 0.75) * 1.6);      // cliffs
-    r = r * (1 - t) + 0.42 * t; g = g * (1 - t) + 0.38 * t; b = b * (1 - t) + 0.34 * t; }
-  const field = Math.sin(x * 0.0016) * Math.sin(z * 0.0019);
-  if (h > 4 && h < 60 && field > 0.55) { r += 0.13; g += 0.10; b -= 0.04; }       // farm patches
+  if (h < 2.2) { r = 0.82; g = 0.72; b = 0.50; }                                  // sand
+  else if (h < 46) {
+    // Patchwork farmland: each ~150 m cell takes a crop colour, so the
+    // coastal shelf reads as worked fields, not one flat green carpet.
+    const cell = Math.sin(Math.floor(x / 150) * 127.1 + Math.floor(z / 150) * 311.7) * 43758.5;
+    const pick = cell - Math.floor(cell);
+    if (pick < 0.3) { r = 0.62; g = 0.52; b = 0.24; }                             // wheat gold
+    else if (pick < 0.55) { r = 0.34; g = 0.56; b = 0.26; }                       // pasture
+    else if (pick < 0.8) { r = 0.24; g = 0.48; b = 0.30; }                        // deep green
+    else { r = 0.50; g = 0.44; b = 0.28; }                                        // ploughed earth
+    r += n * 0.04; g += n * 0.04;
+  }
+  else if (h < 170) { r = 0.22; g = 0.44 + n * 0.06; b = 0.22; }                 // pine hills
+  else if (h < 360) { r = 0.38; g = 0.42; b = 0.28; }                            // moor
+  else if (h < 520) {
+    const strata = 0.5 + 0.5 * Math.sin(h * 0.11 + x * 0.002);                    // rock bands
+    r = 0.40 + strata * 0.14; g = 0.36 + strata * 0.10; b = 0.32 + strata * 0.06;
+  }
+  else { r = 0.90; g = 0.92; b = 0.96; }                                         // snowcap
+  if (slope > 0.7 && h > 8) { const t = Math.min(1, (slope - 0.7) * 1.7);        // cliffs
+    r = r * (1 - t) + 0.48 * t; g = g * (1 - t) + 0.40 * t; b = b * (1 - t) + 0.32 * t; }
   return [r, g, b];
 }
 
@@ -508,7 +519,9 @@ export class Renderer {
       tb.quad(P(w,0,-d,[0,0,-1],0,0), P(-w,0,-d,[0,0,-1],1,0), P(-w,t,-d,[0,0,-1],1,t/22), P(w,t,-d,[0,0,-1],0,t/22));
       tb.quad(P(w,0,d,[1,0,0],0,0), P(w,0,-d,[1,0,0],1,0), P(w,t,-d,[1,0,0],1,t/22), P(w,t,d,[1,0,0],0,t/22));
       tb.quad(P(-w,0,-d,[-1,0,0],0,0), P(-w,0,d,[-1,0,0],1,0), P(-w,t,d,[-1,0,0],1,t/22), P(-w,t,-d,[-1,0,0],0,t/22));
-      const roof = [0.42 + hse.tone * 0.14, 0.24, 0.18];
+      const roofTones = [[0.58, 0.26, 0.18], [0.30, 0.36, 0.42], [0.20, 0.42, 0.40],
+        [0.66, 0.42, 0.22], [0.45, 0.30, 0.34]];
+      const roof = roofTones[Math.floor(hse.tone * 17) % roofTones.length];
       const R = (x, y, z, n) => [hse.x + x * cos + z * sin, hse.h + y, hse.z - x * sin + z * cos,
         n[0] * cos + n[2] * sin, n[1], -n[0] * sin + n[2] * cos, ...roof, 0, 0];
       tb.quad(R(-w-2,t,d+2,[0,0.7,0.7]), R(w+2,t,d+2,[0,0.7,0.7]), R(w+2,t+8,0,[0,0.7,0.7]), R(-w-2,t+8,0,[0,0.7,0.7]));
@@ -551,6 +564,65 @@ export class Renderer {
     lb.box(lh.x + 26, lhY + 6, lh.z + 14, 30, 12, 22, [0.84, 0.80, 0.72]);
     this.lighthouse = this.upload(new Float32Array(lb.data), 11);
     this.lighthouseLamp = { x: lh.x, y: lhY + 58.5, z: lh.z };
+
+    // River ribbon down the gorge floor, coast road airfield→town→point,
+    // sailboats on the bay and wind turbines on the eastern ridge: the
+    // landmarks a pilot actually navigates by.
+    const sb = new MeshBuilder();
+    const ribbon = (points, width, color, lift) => {
+      for (let i = 0; i < points.length - 1; i++) {
+        const [x0, z0] = points[i], [x1, z1] = points[i + 1];
+        const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
+        const px = -dz / len * width / 2, pz = dx / len * width / 2;
+        const V = (x, z) => [x, terrainHeight(x, z) + lift, z, 0, 1, 0, ...color, 0, 0];
+        sb.quad(V(x0 - px, z0 - pz), V(x0 + px, z0 + pz), V(x1 + px, z1 + pz), V(x1 - px, z1 - pz));
+      }
+    };
+    const riverPts = [];
+    for (let z = 1750; z >= -1950; z -= 110) riverPts.push([canyonCentreX(z), z]);
+    ribbon(riverPts, 30, [0.10, 0.42, 0.55], 1.6);
+    ribbon([[-150, 1560], [80, 1610], [260, 1660], [700, 1520], [1150, 1280], [1500, 1080], [1640, 1000]],
+      11, [0.22, 0.22, 0.24], 1.1);
+    ribbon([[-150, 1560], [80, 1610], [260, 1660], [700, 1520], [1150, 1280], [1500, 1080], [1640, 1000]],
+      1.6, [0.92, 0.88, 0.72], 1.35);
+    for (let i = 0; i < 7; i++) {                                                  // sailboats
+      const bx = -500 + i * 330, bz = 2380 + (i % 3) * 190;
+      sb.box(bx, 2.5, bz, 16, 3.5, 5, [0.88, 0.86, 0.82]);
+      const S = (x, y, z) => [x, y, z, 1, 0, 0, 0.96, 0.95, 0.92, 0, 0];
+      sb.tri(S(bx, 4, bz), S(bx, 26, bz), S(bx + 13, 5, bz));
+    }
+    this.scenery = this.upload(new Float32Array(sb.data), 11);
+
+    // Turbine towers (static) and one shared rotor mesh, spun per frame.
+    const tb2 = new MeshBuilder();
+    this.turbines = [];
+    const spots = [[1250, -650], [1420, -420], [1080, -880], [-1500, -700], [-1720, -420], [1750, 1150]];
+    for (const [tx, tz] of spots) {
+      const ty = terrainHeight(tx, tz);
+      tb2.cylinder(tx, ty, tz, 3.2, 62, [0.90, 0.91, 0.92], 8, 0.55);
+      tb2.box(tx, ty + 63, tz, 7, 6, 12, [0.88, 0.89, 0.90]);
+      this.turbines.push({ x: tx, y: ty + 63, z: tz - 7, phase: tx * 0.01 });
+    }
+    this.turbineTowers = this.upload(new Float32Array(tb2.data), 11);
+    const rotor = new MeshBuilder();
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2;
+      const B = (r, w) => [Math.cos(a) * r - Math.sin(a) * w, Math.sin(a) * r + Math.cos(a) * w, 0,
+        0, 0, -1, 0.93, 0.94, 0.95, 0, 0];
+      rotor.quad(B(3, -1.6), B(3, 1.6), B(30, 0.7), B(30, -0.7));
+    }
+    this.turbineRotor = this.upload(new Float32Array(rotor.data), 11);
+
+    // Lighthouse beam: a long translucent cone, rotated in the glow pass.
+    const beam = new MeshBuilder();
+    const segB = 14;
+    for (let i = 0; i < segB; i++) {
+      const a0 = i / segB * Math.PI * 2, a1 = (i + 1) / segB * Math.PI * 2;
+      const P = (a, x, r) => [x, Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a), Math.sin(a),
+        1.0, 0.88, 0.55, 0, 0];
+      beam.quad(P(a0, 0, 3), P(a1, 0, 3), P(a1, 620, 48), P(a0, 620, 48));
+    }
+    this.beamMesh = this.upload(new Float32Array(beam.data), 11);
   }
 
   buildClouds() {
@@ -645,19 +717,34 @@ export class Renderer {
     this.setLitUniforms(scene, viewProj, mat4Identity(), null, 0);
     this.drawLitMesh(this.forest);
     this.drawLitMesh(this.lighthouse);
+    this.drawLitMesh(this.scenery);
+    this.drawLitMesh(this.turbineTowers);
+    for (const t of this.turbines) {
+      const m = mat4Multiply(mat4Translate(t.x, t.y, t.z),
+        mat4RotateZ(this.time * 0.9 + t.phase));
+      this.setLitUniforms(scene, viewProj, m, null, 0);
+      this.drawLitMesh(this.turbineRotor);
+    }
+    this.setLitUniforms(scene, viewProj, mat4Identity(), null, 0);
 
     // The aircraft and anything else the game wants in the lit pass.
     if (scene.drawLit) scene.drawLit(this, viewProj);
 
     // Glowing rings, beacons and light cones (additive-ish, depth-tested).
-    if (scene.drawGlow) {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      scene.drawGlow(this, viewProj);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    if (phase.lamps > 0.3) {
+      // The lighthouse beam sweeps the bay, strongest on the night mail.
+      const lamp = this.lighthouseLamp;
+      const beamM = mat4Multiply(mat4Translate(lamp.x, lamp.y, lamp.z),
+        mat4RotateY(this.time * 0.45));
+      this.drawGlowMesh(this.beamMesh, scene, viewProj, beamM,
+        0.55, 0.08 * phase.lamps);
     }
+    if (scene.drawGlow) scene.drawGlow(this, viewProj);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
 
     // Clouds and point lights as billboards.
     this.drawSprites(scene, view, viewProj, dt);
@@ -798,7 +885,7 @@ export class Renderer {
 // light pillar so the next gate reads from kilometres away.
 export function buildRingMesh(radius, color) {
   const mb = new MeshBuilder();
-  const seg = 36, tube = 10, tr = Math.max(1.7, radius * 0.045);
+  const seg = 40, tube = 10, tr = Math.max(2.0, radius * 0.055);
   for (let i = 0; i < seg; i++) {
     const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
     for (let j = 0; j < tube; j++) {
